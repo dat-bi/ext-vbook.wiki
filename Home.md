@@ -1545,7 +1545,844 @@ function validateContent(content) {
     return content.length > 10 ? content : null;
 }
 ```
+=====================================
+# XIII. USER AGENT VÀ BROWSER SETTINGS
+=====================================
 
+## Các loại User Agent có sẵn:
+```javascript
+// UserAgent cơ bản - Các user agent được định sẵn
+browser.setUserAgent(UserAgent.android());     // Android user agent - Mô phỏng điện thoại Android
+browser.setUserAgent(UserAgent.system());      // System user agent - Sử dụng user agent hệ thống
+browser.setUserAgent(UserAgent.chrome());      // Chrome user agent - Mô phỏng trình duyệt Chrome
+browser.setUserAgent(UserAgent.firefox());     // Firefox user agent - Mô phỏng trình duyệt Firefox
+browser.setUserAgent(UserAgent.safari());      // Safari user agent - Mô phỏng trình duyệt Safari
+
+// Custom user agent - Tùy chỉnh user agent riêng
+browser.setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"); // User agent tùy chỉnh - Chuỗi được định nghĩa thủ công
+
+// Sử dụng trong fetch - Áp dụng cho HTTP request
+let response = fetch(url, {
+    headers: {
+        "user-agent": UserAgent.system()        // Đặt user agent trong header - Thêm vào request header
+    }
+});
+```
+
+=====================================
+# XIV. LOCALSTORAGE VÀ CACHESTORAGE
+=====================================
+
+## LocalStorage - Lưu trữ cục bộ:
+```javascript
+// Lưu và lấy dữ liệu - Các thao tác cơ bản
+localStorage.setItem("key", "value");           // Lưu dữ liệu - Ghi dữ liệu vào storage
+let value = localStorage.getItem("key");        // Lấy dữ liệu - Đọc dữ liệu từ storage
+localStorage.removeItem("key");                 // Xóa key cụ thể - Xóa một key riêng lẻ
+localStorage.clear();                           // Xóa tất cả - Xóa toàn bộ storage
+
+// Lưu object/array (phải stringify) - Lưu dữ liệu phức tạp
+let dataObj = {name: "test", value: 123};        // Tạo object - Dữ liệu cần lưu
+localStorage.setItem("data", JSON.stringify(dataObj)); // Chuyển object thành string - Serialize object
+let getData = JSON.parse(localStorage.getItem("data") || "{}"); // Lấy và parse lại - Deserialize với fallback
+
+// Kiểm tra tồn tại - Validation dữ liệu
+if (localStorage.getItem("token")) {             // Nếu có token - Kiểm tra sự tồn tại
+    // Có token - Xử lý khi đã có token
+} else {
+    // Không có token - Xử lý khi chưa có token
+}
+
+// Ví dụ thực tế: Lưu token CSRF - Ứng dụng thực tế
+function get_csrfToken() {                      // Hàm lấy CSRF token - Bảo mật CSRF
+    if (!localStorage.getItem("_csrfToken")) {   // Kiểm tra token cũ - Nếu chưa có token
+        let response = fetch("https://website.com/auth"); // Gửi request lấy token - Request đến auth endpoint
+        let cookie = response.request.headers.cookie; // Lấy cookie từ response - Cookie chứa token
+        let token = cookie.match(/_csrfToken(.*?)\;/g)[0].replace("\;", ""); // Parse token - Trích xuất token từ cookie
+        localStorage.setItem("_csrfToken", token);  // Lưu token - Cache token cho lần sau
+    }
+    return localStorage.getItem("_csrfToken");    // Trả về token - Lấy token đã cache
+}
+
+// Ví dụ: Lưu encryption keys - Lưu trữ key mã hóa
+function saveEncryptionKey(key) {               // Hàm lưu key mã hóa - Bảo mật key
+    try {
+        localStorage.setItem("encryption_key", key); // Lưu key - Ghi key vào storage
+    } catch (e) {
+        Console.log("Cannot save key: " + e);     // Xử lý lỗi - Log lỗi khi không lưu được
+    }
+}
+```
+
+## CacheStorage - Cache nâng cao:
+```javascript
+// Lưu và lấy cache - Các thao tác cache cơ bản
+cacheStorage.setItem("cache_key", "cached_data"); // Lưu cache - Ghi dữ liệu vào cache
+let cachedData = cacheStorage.getItem("cache_key"); // Lấy cache - Đọc dữ liệu từ cache
+
+// Cache cho translation - Ứng dụng cho dịch thuật
+if (cacheKey && finalContent && !finalContent.includes("LỖI DỊCH")) { // Kiểm tra điều kiện cache - Validation trước khi lưu
+    try {
+        cacheStorage.setItem(cacheKey, finalContent.trim()); // Lưu nội dung đã dịch - Cache kết quả dịch
+    } catch (e) {
+        Console.log("Cache error: " + e);          // Xử lý lỗi cache - Log lỗi
+    }
+}
+
+// Lấy và lưu API keys - Quản lý API keys
+try {
+    let localKeysString = cacheStorage.getItem('api_key_list'); // Lấy danh sách key - Đọc key từ cache
+    if (localKeysString) {                          // Kiểm tra có dữ liệu - Nếu có key
+        let apiKeys = localKeysString.split('\n')    // Tách thành mảng - Split by newline
+            .map(function(key) { return key.trim(); }) // Loại bỏ khoảng trắng - Trim spaces
+            .filter(function(key) { return key; });  // Lọc key rỗng - Filter empty keys
+    }
+} catch (e) {
+    Console.log("Cache read error: " + e);          // Xử lý lỗi đọc - Log read errors
+}
+
+// API key rotation - Xoay vòng API keys
+let apiKeyStorageKey = "last_api_key_index";        // Key lưu index - Storage key cho index
+try {
+    let lastUsedIndex = parseInt(cacheStorage.getItem(apiKeyStorageKey) || "-1"); // Lấy index cuối - Lấy index đã dùng gần nhất
+    let nextIndex = (lastUsedIndex + 1) % apiKeys.length; // Tính index tiếp theo - Round-robin index
+    cacheStorage.setItem(apiKeyStorageKey, nextIndex.toString()); // Lưu index mới - Cache new index
+} catch (e) {
+    // Fallback nếu cache lỗi - Xử lý khi cache thất bại
+}
+```
+
+=====================================
+# XV. COOKIE HANDLING CHI TIẾT
+=====================================
+
+## Lấy cookie từ response:
+```javascript
+// Từ response headers
+let response = fetch(url);
+let setCookie = response.headers["set-cookie"];        // Cookie server set
+let requestCookie = response.request.headers.cookie;   // Cookie đã gửi
+
+// Parse cookie cụ thể
+let csrfToken = cookie.match(/_csrfToken(.*?)\;/g)[0].replace("\;", "");
+let sessionId = cookie.match(/session_id=([^;]+)/)[1];
+
+// Sử dụng cookie trong request tiếp theo
+let response2 = fetch(nextUrl, {
+    headers: {
+        "Cookie": setCookie
+    }
+});
+```
+
+## Cookie từ browser automation:
+```javascript
+function getCookieFromBrowser(url) {
+    let browser = Engine.newBrowser();
+    browser.launch(url, 10000);
+    
+    // Lấy cookie từ localStorage của trang
+    browser.callJs(`
+        var auth = window.localStorage.getItem('auth._token.local'); 
+        var authDiv = document.createElement('auth'); 
+        authDiv.innerHTML = auth; 
+        document.body.appendChild(authDiv);
+    `, 1000);
+    
+    let auth = browser.html().select("auth").text();
+    browser.close();
+    
+    return auth;
+}
+```
+
+## Cookie bypass cloudflare:
+```javascript
+function bypassCloudflare(url, doc) {
+    // Lấy cookie từ script
+    let cookieMatch = doc.html().match(/document.cookie="(.*?)"/);
+    if (cookieMatch) {
+        let cookie = cookieMatch[1];
+        // Fetch lại với cookie
+        doc = Http.get(url).headers({"Cookie": cookie}).html();
+    }
+    return doc;
+}
+```
+
+## Quản lý cookie phức tạp:
+```javascript
+function get_cookie(url) {
+    // Check localStorage trước
+    if (localStorage.getItem(url)) {
+        return localStorage.getItem(url);
+    }
+    
+    try {
+        // Lấy từ API external
+        let response = fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
+            headers: {
+                "X-Master-Key": MASTER_KEY
+            }
+        });
+        
+        let data = response.json();
+        let cookieData = Array.isArray(data.record) ? data.record : [];
+        
+        // Tìm cookie cho URL
+        let found = cookieData.find(item => item.url === url);
+        if (found) {
+            localStorage.setItem(url, found.key);
+            return found.key;
+        }
+    } catch (error) {
+        Console.log("Cookie fetch error: " + error);
+    }
+    
+    return null;
+}
+```
+
+=====================================
+# XVI. ENCRYPTION VÀ DECRYPTION
+=====================================
+
+## Base64 encoding/decoding:
+```javascript
+// Load base64 library
+load('base64.js');
+
+// Encode/Decode
+let encoded = Base64.encode("Hello World");
+let decoded = Base64.decode(encoded);
+
+// Advanced Base64 với UTF-8
+let utf8Encoded = Base64._utf8_encode("Xin chào");
+let utf8Decoded = Base64._utf8_decode(encoded);
+
+// Xử lý content encrypted
+function getContent(str) {
+    let decoded = Base64.decode(str.split('').reverse().join(''))
+        .replace(/<br>|<br\/>|<p>|<\/p>/g, "\n")
+        .replace(/\n{2,}/gi, "\n")
+        .split("\n");
+    return decoded;
+}
+```
+
+## AES Encryption/Decryption:
+```javascript
+// Load crypto library
+load('crypto.js');
+
+// AES Decrypt với key và IV
+function decrypt(contentData, keys) {
+    let cipherParams = CryptoJS.lib.CipherParams.create({
+        ciphertext: CryptoJS.enc.Base64.parse(contentData)
+    });
+    
+    let fixedKeyAndIvString = keys.split("").reverse().join("");
+    let key = CryptoJS.enc.Utf8.parse(fixedKeyAndIvString);
+    let iv = CryptoJS.enc.Utf8.parse(fixedKeyAndIvString);
+    
+    let decryptedBytes = CryptoJS.AES.decrypt(cipherParams, key, {
+        iv: iv,
+        mode: CryptoJS.mode.CBC,
+        padding: CryptoJS.pad.Pkcs7
+    });
+    
+    return decryptedBytes.toString(CryptoJS.enc.Utf8).split("\n\n");
+}
+
+// Complex decryption với multiple keys
+function complexDecrypt(e) {
+    let content = e.content;
+    let keys = e.keys;
+    let accessKey = e.accessKey;
+    let keyLength = keys.length;
+    let accessKeyChars = accessKey.split("");
+    let accessKeyLength = accessKeyChars.length;
+    
+    let decryptKeys = [];
+    decryptKeys.push(keys[accessKeyChars[accessKeyLength - 1].charCodeAt(0) % keyLength]);
+    decryptKeys.push(keys[accessKeyChars[0].charCodeAt(0) % keyLength]);
+    
+    for (let i = 0; i < decryptKeys.length; i++) {
+        content = Base64.decode(content);
+        let currentKey = decryptKeys[i];
+        let iv = Base64.encode(content.substr(0, 16));
+        let ciphertext = Base64.encode(content.substr(16));
+        
+        let encrypted = CryptoJS.format.OpenSSL.parse(ciphertext);
+        content = CryptoJS.AES.decrypt(encrypted, CryptoJS.enc.Base64.parse(currentKey), {
+            iv: CryptoJS.enc.Base64.parse(iv),
+            format: CryptoJS.format.OpenSSL
+        });
+        
+        if (i < decryptKeys.length - 1) {
+            content = content.toString(CryptoJS.enc.Base64);
+            content = Base64.decode(content);
+        }
+    }
+    
+    return content.toString(CryptoJS.enc.Utf8);
+}
+```
+
+## LZ String Compression:
+```javascript
+// Load LZ String library
+load('lzstring.js');
+
+// Compress/Decompress
+let compressed = LZString.compressToBase64("Long text content here...");
+let decompressed = LZString.decompressFromBase64(compressed);
+
+// UTF16 compression
+let compressedUTF16 = LZString.compressToUTF16("Content");
+let decompressedUTF16 = LZString.decompressFromUTF16(compressedUTF16);
+
+// URI safe compression
+let compressedURI = LZString.compressToEncodedURIComponent("Content");
+let decompressedURI = LZString.decompressFromEncodedURIComponent(compressedURI);
+```
+
+## Custom decoding functions:
+```javascript
+// Complex Base64 với obfuscation
+function decode(T, N) {
+    // Custom Base64 decoder
+    function Base() {
+        let _keyStr = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
+        
+        this.decode = function(c) {
+            let a = "", b, d, h, f, g, e = 0;
+            c = c.replace(/[^A-Za-z0-9\+\/\=]/g, "");
+            
+            for (; e < c.length;) {
+                b = _keyStr.indexOf(c.charAt(e++));
+                d = _keyStr.indexOf(c.charAt(e++));
+                f = _keyStr.indexOf(c.charAt(e++));
+                g = _keyStr.indexOf(c.charAt(e++));
+                
+                b = b << 2 | d >> 4;
+                d = (d & 15) << 4 | f >> 2;
+                h = (f & 3) << 6 | g;
+                
+                a += String.fromCharCode(b);
+                64 != f && (a += String.fromCharCode(d));
+                64 != g && (a += String.fromCharCode(h));
+            }
+            return _utf8_decode(a);
+        }
+        
+        function _utf8_decode(c) {
+            let a = "", b = 0, d = 0, c2, c3;
+            while (b < c.length) {
+                d = c.charCodeAt(b);
+                if (128 > d) {
+                    a += String.fromCharCode(d);
+                    b++;
+                } else if (191 < d && 224 > d) {
+                    c2 = c.charCodeAt(b + 1);
+                    a += String.fromCharCode((d & 31) << 6 | c2 & 63);
+                    b += 2;
+                } else {
+                    c2 = c.charCodeAt(b + 1);
+                    c3 = c.charCodeAt(b + 2);
+                    a += String.fromCharCode((d & 15) << 12 | (c2 & 63) << 6 | c3 & 63);
+                    b += 3;
+                }
+            }
+            return a;
+        }
+    }
+    
+    let B = new Base();
+    let T_array = T.split('');
+    let N_array = N.match(/\d+[a-zA-Z]+/g);
+    let len = N_array.length;
+    
+    while (len--) {
+        let locate = parseInt(N_array[len]) & 255;
+        let str = N_array[len].replace(/\d+/g, '');
+        T_array.splice(locate, str.length);
+    }
+    
+    T = T_array.join('');
+    return JSON.parse(B.decode(T));
+}
+```
+
+=====================================
+# XVII. SCRIPT EXECUTION VÀ DYNAMIC CODE
+=====================================
+
+## Execute JavaScript trong context:
+```javascript
+// Execute script với custom context
+let chapterData = /window.chapterData = (.*?};)/.exec(html)[1];
+let contentData = Script.execute(
+    "let data = " + chapterData + "\n" + "function getContent() { return data.content; }", 
+    "getContent", 
+    ""
+);
+
+// Execute với parameters
+let result = Script.execute(`
+    function processData(input) {
+        return input.split(',').map(x => x.trim());
+    }
+`, "processData", "a,b,c,d");
+```
+
+## Dynamic function loading:
+```javascript
+// Load và execute external scripts
+load('crypto.js');                          // CryptoJS library
+load('lzstring.js');                        // LZ String compression
+load('base64.js');                          // Base64 encode/decode
+load('config.js');                          // Configuration
+
+// Conditional loading
+try {
+    load('optional-library.js');
+} catch (e) {
+    Console.log("Optional library not found: " + e);
+}
+
+// Load từ URL (nếu được hỗ trợ)
+try {
+    load('https://cdn.jsdelivr.net/npm/crypto-js@4.1.1/crypto-js.js');
+} catch (e) {
+    // Fallback to local file
+    load('crypto.js');
+}
+```
+
+=====================================
+# XVIII. ARRAY VÀ STRING PROCESSING NÂNG CAO
+=====================================
+
+## Array manipulation:
+```javascript
+// Unique array elements
+let uniqueKeys = [];
+let seenKeys = {};
+for (let i = 0; i < combinedArray.length; i++) {
+    if (!seenKeys[combinedArray[i]]) {
+        seenKeys[combinedArray[i]] = true;
+        uniqueKeys.push(combinedArray[i]);
+    }
+}
+
+// Array rotation for load balancing
+function rotateArray(array, startIndex) {
+    return array.slice(startIndex).concat(array.slice(0, startIndex));
+}
+
+// Array filtering và mapping
+let processedArray = rawArray
+    .map(function(item) { return item.trim(); })
+    .filter(function(item) { return item.length > 0; })
+    .filter(function(item) { return !item.startsWith('#'); }); // Skip comments
+
+// Sort array với custom comparator
+let sortedSegments = segments.sort(function(a, b) {
+    return a.order - b.order;
+});
+```
+
+## String processing nâng cao:
+```javascript
+// Multi-line regex với flags
+let scriptData = html.match(/<script.*?type="application\/json">(.*?)<\/script>/s);
+let chapterData = /window\.chapterData\s*=\s*(.*?};)/s.exec(html);
+
+// Complex string cleaning
+function cleanContent(content) {
+    return content
+        .replace(/<\/?span[^>]*>(.*?)<\/span>/g, "$1")     // Remove span tags
+        .replace(/<[^>]*>?/gm, '')                          // Remove all HTML
+        .replace(/&nbsp;/g, ' ')                            // Replace &nbsp;
+        .replace(/&lt;/g, '<')                              // Decode entities
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&')
+        .replace(/·/g, '')                                  // Remove middle dots
+        .replace(/\n/gi, "<br>")                            // Newline to BR
+        .replace(/(\<br[\s]*\/?\>[\s]*)+/g, '<br>');        // Multiple BR to single
+}
+
+// Extract ordered content
+function gerSortContent(segments) {
+    let sortContent = [];
+    let regex = /<t(\d{1,})>([^</>]{1,})<\/t(\d{1,})>/gi;
+    
+    for (let i = 0; i < segments.length; i++) {
+        let segment = segments[i];
+        let matches = [];
+        let match;
+        
+        while ((match = regex.exec(segment)) !== null) {
+            let order = parseInt(match[1], 10);
+            let content = match[2].replace('&nbsp;', ' ');
+            matches.push({ order: order, content: content });
+        }
+        
+        if (matches.length > 0) {
+            matches.sort(function(a, b) { return a.order - b.order; });
+            let combined = matches.map(function(m) { return m.content; }).join(" ");
+            sortContent.push("<br>" + combined);
+        } else {
+            sortContent.push(segment);
+        }
+        
+        regex.lastIndex = 0; // Reset regex
+    }
+    
+    return sortContent;
+}
+
+// URL normalization
+function normalizeUrl(url) {
+    let path = url.split("#")[0].split("?")[0];         // Remove fragment & query
+    let parts = path.split("/").filter(Boolean);        // Remove empty parts
+    return "/" + parts.slice(0, 4).join("/") + "/";     // Take first 4 parts
+}
+
+// Domain replacement patterns
+function replaceDomain(url) {
+    return url.replace(/^(?:https?:\/\/)?(?:[^@\n]+@)?(?:www\.)?([^:\/\n?]+)/img, BASE_URL);
+}
+```
+
+## JSON processing:
+```javascript
+// Safe JSON parsing với fallback
+function safeJsonParse(str, fallback = {}) {
+    try {
+        return JSON.parse(str);
+    } catch (e) {
+        Console.log("JSON parse error: " + e + " | String: " + str.substring(0, 100));
+        return fallback;
+    }
+}
+
+// Deep clone object
+function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+}
+
+// Merge objects
+function mergeObjects(obj1, obj2) {
+    let result = {};
+    for (let key in obj1) {
+        result[key] = obj1[key];
+    }
+    for (let key in obj2) {
+        result[key] = obj2[key];
+    }
+    return result;
+}
+```
+
+=====================================
+# XIX. ERROR HANDLING VÀ DEBUGGING NÂNG CAO
+=====================================
+
+## Error recovery patterns:
+```javascript
+function executeWithFallback(primaryFunction, fallbackFunction) {
+    try {
+        return primaryFunction();
+    } catch (e) {
+        Console.log("Primary function failed: " + e + ", trying fallback");
+        try {
+            return fallbackFunction();
+        } catch (e2) {
+            Console.log("Fallback also failed: " + e2);
+            return Response.error("Both primary and fallback methods failed");
+        }
+    }
+}
+
+// Retry pattern với exponential backoff
+function fetchWithRetry(url, maxRetries = 3) {
+    for (let i = 0; i < maxRetries; i++) {
+        try {
+            let response = fetch(url);
+            if (response.ok) {
+                return response;
+            }
+        } catch (e) {
+            Console.log(`Attempt ${i + 1} failed: ${e}`);
+            if (i < maxRetries - 1) {
+                sleep(1000 * Math.pow(2, i)); // 1s, 2s, 4s
+            }
+        }
+    }
+    throw new Error("Max retries reached");
+}
+```
+
+## Debugging utilities:
+```javascript
+function debugLog(message, data) {
+    Console.log(`[DEBUG] ${message}: ${JSON.stringify(data)}`);
+}
+
+function debugElement(selector, doc) {
+    let elements = doc.select(selector);
+    Console.log(`Selector "${selector}" found ${elements.size()} elements`);
+    if (elements.size() > 0) {
+        Console.log(`First element: ${elements.first().outerHtml()}`);
+    }
+    return elements;
+}
+
+function debugResponse(response, label = "") {
+    Console.log(`[RESPONSE${label ? ' ' + label : ''}] Status: ${response.status}, OK: ${response.ok}`);
+    if (response.ok) {
+        let content = response.text();
+        Console.log(`Content length: ${content.length}, Preview: ${content.substring(0, 200)}...`);
+    }
+}
+```
+
+=====================================
+# XX. CONFIG VÀ ENVIRONMENT MANAGEMENT
+=====================================
+
+## Dynamic configuration:
+```javascript
+// Standard config pattern
+let BASE_URL = 'https://default-website.com';
+
+try {
+    if (CONFIG_URL) {                    // External config override
+        BASE_URL = CONFIG_URL;
+    }
+} catch (error) {
+    // CONFIG_URL not defined, use default
+}
+
+// Environment-specific settings
+let ENVIRONMENT = 'production';
+try {
+    if (DEBUG_MODE) {
+        ENVIRONMENT = 'debug';
+        Console.log("Debug mode enabled");
+    }
+} catch (error) {
+    // Normal mode
+}
+
+// Feature flags
+let ENABLE_CACHE = true;
+let ENABLE_ENCRYPTION = true;
+let MAX_RETRIES = 3;
+
+try {
+    if (FEATURE_FLAGS) {
+        ENABLE_CACHE = FEATURE_FLAGS.cache !== false;
+        ENABLE_ENCRYPTION = FEATURE_FLAGS.encryption !== false;
+        MAX_RETRIES = FEATURE_FLAGS.maxRetries || 3;
+    }
+} catch (error) {
+    // Use defaults
+}
+```
+
+## Multi-site support:
+```javascript
+// Site-specific configurations
+let SITE_CONFIGS = {
+    'site1.com': {
+        baseUrl: 'https://site1.com',
+        apiEndpoint: '/api/v1',
+        requiresAuth: true
+    },
+    'site2.com': {
+        baseUrl: 'https://site2.com', 
+        apiEndpoint: '/api/v2',
+        requiresAuth: false
+    }
+};
+
+function getSiteConfig(url) {
+    let domain = url.match(/https?:\/\/([^\/]+)/)[1];
+    return SITE_CONFIGS[domain] || SITE_CONFIGS['default'];
+}
+```
+
+=====================================
+# XXI. LƯU Ý QUAN TRỌNG VÀ BEST PRACTICES
+=====================================
+
+## Những lưu ý đặc biệt:
+```javascript
+/* 
+NOTE 1: App tự động bỏ / ở cuối URL đầu vào
+- Nếu test trên máy OK nhưng app lỗi → thêm / vào cuối URL
+- Nguyên nhân: app normalize URLs khác với browser
+*/
+
+/*
+NOTE 2: Next page PHẢI là string, không phải number
+- Sai: return Response.success(data, parseInt(page) + 1);
+- Đúng: return Response.success(data, (parseInt(page) + 1).toString());
+*/
+
+/*
+NOTE 3: Cookie handling cần careful với encoding
+- Cookie có thể chứa special characters
+- Luôn check cookie tồn tại trước khi parse
+- Sử dụng regex cẩn thận để extract values
+*/
+
+/*
+NOTE 4: LocalStorage có size limit
+- Không lưu data quá lớn (>5MB)
+- Luôn wrap trong try-catch
+- Consider using compression cho large data
+*/
+
+/*
+NOTE 5: Browser automation có overhead cao
+- Chỉ dùng khi cần thiết (heavy JavaScript sites)
+- Luôn close browser sau khi dùng
+- Set reasonable timeout để tránh hang
+*/
+
+/*
+NOTE 6: Encryption keys cần được manage properly
+- Không hardcode keys trong code
+- Sử dụng external storage hoặc fetch từ API
+- Implement fallback khi key fail
+*/
+
+/*
+NOTE 7: Error messages phải user-friendly
+- Không expose technical details cho end user
+- Provide actionable suggestions
+- Log technical details với Console.log for debugging
+*/
+```
+
+## Performance optimization:
+```javascript
+// Batch operations
+function batchProcess(items, batchSize = 10) {
+    let results = [];
+    for (let i = 0; i < items.length; i += batchSize) {
+        let batch = items.slice(i, i + batchSize);
+        results = results.concat(processBatch(batch));
+        
+        // Prevent blocking
+        if (i % 50 === 0) {
+            sleep(100); // Brief pause every 50 items
+        }
+    }
+    return results;
+}
+
+// Memory management
+function cleanupLargeVariables() {
+    // Set large variables to null when done
+    largeHtmlContent = null;
+    processedDataArray = null;
+    
+    // Force garbage collection hint (if supported)
+    try {
+        if (gc) gc();
+    } catch (e) {
+        // GC not available
+    }
+}
+```
+
+=====================================
+# X. TEMPLATE PATTERNS THƯỜNG DÙNG
+=====================================
+
+## Authentication template:
+```javascript
+function executeWithAuth(url) {
+    // Check cached auth first
+    let authToken = localStorage.getItem("auth_token");
+    
+    if (!authToken) {
+        // Get auth token
+        authToken = getAuthToken();
+        if (authToken) {
+            localStorage.setItem("auth_token", authToken);
+        } else {
+            return Response.error("Không thể xác thực. Vui lòng đăng nhập trên trang web.");
+        }
+    }
+    
+    // Make authenticated request
+    let response = fetch(url, {
+        headers: {
+            "Authorization": "Bearer " + authToken
+        }
+    });
+    
+    if (response.status === 401) {
+        // Token expired, clear cache and retry
+        localStorage.removeItem("auth_token");
+        return executeWithAuth(url); // Recursive retry
+    }
+    
+    return response;
+}
+```
+
+## Content processing template:
+```javascript
+function processContent(rawContent) {
+    // Step 1: Decode if encrypted
+    let content = rawContent;
+    if (isEncrypted(content)) {
+        content = decryptContent(content);
+    }
+    
+    // Step 2: Clean HTML
+    content = cleanContent(content);
+    
+    // Step 3: Process special elements
+    content = processSpecialElements(content);
+    
+    // Step 4: Final formatting
+    content = finalFormat(content);
+    
+    return content;
+}
+```
+
+## Multi-source fallback template:
+```javascript
+function executeWithFallbacks(primaryUrl, fallbackUrls) {
+    let urls = [primaryUrl].concat(fallbackUrls);
+    
+    for (let i = 0; i < urls.length; i++) {
+        try {
+            let response = fetch(urls[i]);
+            if (response.ok) {
+                let result = processResponse(response);
+                if (result && result.length > 0) {
+                    return Response.success(result);
+                }
+            }
+        } catch (e) {
+            Console.log(`URL ${i} failed: ${e}`);
+            continue;
+        }
+    }
+    
+    return Response.error("Tất cả nguồn đều không khả dụng");
+}
+```
 =====================================
 # XIII. KẾT LUẬN VÀ BEST PRACTICES
 =====================================
