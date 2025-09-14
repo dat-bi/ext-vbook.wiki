@@ -1,5 +1,3 @@
-# HƯỚNG DẪN PHÁT TRIỂN EXTENSION VBOOK HOÀN CHỈNH
-
 =====================================
 # I. CẤU TRÚC TỔNG QUAN VÀ PLUGIN.JSON
 =====================================
